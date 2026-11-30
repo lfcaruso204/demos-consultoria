@@ -13,31 +13,42 @@ st.set_page_config(
     layout="wide"
 )
 
+# Esconde apenas o menu superior direito e o rodapé do Streamlit (mantendo a seta da sidebar visível)
 st.markdown("""
     <style>
+    .main {background-color: #fafafa;}
+    .stMetric {background-color: #ffffff; padding: 15px; border-radius: 8px; border-left: 4px solid #fa0f00; box-shadow: 0 2px 4px rgba(0,0,0,0.05);}
     #MainMenu {visibility: hidden;}
-    header {visibility: hidden;}
     footer {visibility: hidden;}
     .stAppDeployButton {display: none;}
     </style>
 """, unsafe_allow_html=True)
 
+# ---------------------------------------------------------
+# CONTROLE DE ACESSO CENTRALIZADO
+# ---------------------------------------------------------
+if "autenticado" not in st.session_state:
+    st.session_state["autenticado"] = False
 
-senha = st.sidebar.text_input("🔑 Código de Acesso Executivo:", type="password")
-if senha != st.secrets.get("SENHA_DEMO", "demo2026"):
-    st.info("Insira o código de acesso enviado para visualizar o painel executivo.")
+if not st.session_state["autenticado"]:
+    col_esq, col_centro, col_dir = st.columns([1, 1.2, 1])
+    with col_centro:
+        st.markdown("<br><br>", unsafe_allow_html=True)
+        st.markdown("### 🔐 Acesso Restrito | Painel Executivo")
+        st.caption("Insira o código de acesso exclusivo enviado para visualizar a demonstração.")
+        senha = st.text_input("Código de acesso:", type="password", placeholder="Digite a chave aqui...")
+        if st.button("Acessar Painel", type="primary", use_container_width=True):
+            if senha == st.secrets.get("SENHA_DEMO", "adobe2026"):
+                st.session_state["autenticado"] = True
+                st.rerun()
+            else:
+                st.error("Código incorreto. Verifique a chave enviada.")
     st.stop()
-
-st.markdown("""
-    <style>
-    .main {background-color: #fafafa;}
-    .stMetric {background-color: #ffffff; padding: 15px; border-radius: 8px; border-left: 4px solid #fa0f00; box-shadow: 0 2px 4px rgba(0,0,0,0.05);}
-    </style>
-""", unsafe_allow_html=True)
 
 # ---------------------------------------------------------
 # 1. BASE SINTÉTICA ADOBE VIP + PARCEIROS + RISCO VIP -> ETLA
 # ---------------------------------------------------------
+
 @st.cache_data
 def gerar_dados_adobe_vip(n_registros=600):
     np.random.seed(99)

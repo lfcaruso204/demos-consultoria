@@ -174,9 +174,9 @@ def definir_nba_brasoftware(row):
         "Manter acompanhamento trimestral de consumo (QBR) com Executivo de Contas."
     )
 
-nba_res = df.apply(definir_nba_brasoftware, axis=1)
-df['Categoria_NBA'] = [r for r in nba_res]
-df['Next_Best_Action'] = [r for r in nba_res]
+nba_df = pd.DataFrame(df.apply(definir_nba_brasoftware, axis=1).tolist(), index=df.index)
+df['Categoria_NBA'] = nba_df.iloc[:, 0]
+df['Next_Best_Action'] = nba_df.iloc[:, 1]
 
 # ---------------------------------------------------------
 # 3. SIDEBAR COM FILTROS EXECUTIVOS + NEXT BEST ACTION

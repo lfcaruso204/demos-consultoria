@@ -21,6 +21,7 @@ st.markdown("""
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     .stAppDeployButton {display: none;}
+    .stToolbarActions {visibility: hidden;}
     </style>
 """, unsafe_allow_html=True)
 

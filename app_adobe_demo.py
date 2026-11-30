@@ -181,34 +181,32 @@ df['Next_Best_Action'] = nba_df.iloc[:, 1]
 
 
 # ---------------------------------------------------------
-# 3. SIDEBAR COM FILTROS EXECUTIVOS (CLIENTE, PARCEIRO & NBA)
+# 3. SIDEBAR COM FILTROS DROPDOWN (VISÃO LIMPA)
 # ---------------------------------------------------------
 st.sidebar.title("🅰️ Adobe VIP & Channel Ops")
 st.sidebar.caption("Gestão de Carteira VIP, Parceiros & Blindagem ETLA")
 
-parceiro_sel = st.sidebar.multiselect(
-    "Parceiro / Canal:",
-    options=df['Parceiro_Canal'].unique(),
-    default=df['Parceiro_Canal'].unique()
-)
+parc_opcoes = ["Todos"] + sorted(df['Parceiro_Canal'].unique().tolist())
+parceiro_sel = st.sidebar.selectbox("Parceiro / Canal:", options=parc_opcoes, index=0)
 
-cloud_sel = st.sidebar.multiselect(
-    "Solução / Cloud VIP:",
-    options=df['Cloud_Principal'].unique(),
-    default=df['Cloud_Principal'].unique()
-)
+seg_opcoes = ["Todos"] + sorted(df['Segmento'].unique().tolist())
+seg_sel = st.sidebar.selectbox("Segmento (COM / EDUC / GOV):", options=seg_opcoes, index=0)
 
-nba_sel = st.sidebar.multiselect(
-    "Filtro Next Best Action:",
-    options=df['Categoria_NBA'].unique(),
-    default=df['Categoria_NBA'].unique()
-)
+cloud_opcoes = ["Todos"] + sorted(df['Cloud_Principal'].unique().tolist())
+cloud_sel = st.sidebar.selectbox("Solução / Cloud VIP:", options=cloud_opcoes, index=0)
 
-df_filt = df[
-    (df['Parceiro_Canal'].isin(parceiro_sel)) &
-    (df['Cloud_Principal'].isin(cloud_sel)) &
-    (df['Categoria_NBA'].isin(nba_sel))
-]
+nba_opcoes = ["Todos"] + sorted(df['Categoria_NBA'].unique().tolist())
+nba_sel = st.sidebar.selectbox("Filtro Next Best Action:", options=nba_opcoes, index=0)
+
+df_filt = df.copy()
+if parceiro_sel != "Todos":
+    df_filt = df_filt[df_filt['Parceiro_Canal'] == parceiro_sel]
+if seg_sel != "Todos":
+    df_filt = df_filt[df_filt['Segmento'] == seg_sel]
+if cloud_sel != "Todos":
+    df_filt = df_filt[df_filt['Cloud_Principal'] == cloud_sel]
+if nba_sel != "Todos":
+    df_filt = df_filt[df_filt['Categoria_NBA'] == nba_sel]
 
 # ---------------------------------------------------------
 # 4. KPIS DE CARTEIRA VIP E CANAIS
@@ -234,9 +232,9 @@ st.divider()
 # ---------------------------------------------------------
 tab1, tab2, tab3, tab4 = st.tabs([
     "🏆 1. Top Contratos VIP & Risco ETLA",
-    "🤝 2. Performance & Taxa de Renovação por Parceiro",
-    "💰 3. Simulador de Blindagem VIP (ROI)",
-    "🕸️ 4. Rede Parceiro × Cliente × Cloud (Graph Analytics)"
+    "🤝 2. Scorecard de Parceiros & Radar GOV",
+    "💰 3. Simulador de Taxa de Renovação (Receita Target)",
+    "🧩 4. Clusterização de Parceiros & Drivers de Renovação"
 ])
 
 # --- ABA 1: TOP CONTRATOS VIP + RADAR VIP -> ETLA ---
@@ -437,123 +435,238 @@ with tab2:
         st.info("Nenhum contrato GOV selecionado nos filtros atuais.")
 
 
-# --- ABA 3: SIMULADOR DE BLINDAGEM VIP + DONUT CHART ---
+# --- ABA 3: SIMULADOR DE TAXA DE RENOVAÇÃO (%) ---
 with tab3:
-    st.subheader("💰 Simulador de Retenção & Blindagem de Carteira VIP")
-    s1, s2 = st.columns(2)
-    pct_blindagem_etla = s1.slider("% de contratos em risco ETLA retidos no VIP (3-Year Commit)", 10, 70, 35)
-    pct_salvamento_churn = s2.slider("% de contratos em risco de churn recuperados com parceiro", 10, 50, 25)
-    
-    arr_blindado_etla = arr_risco_etla * (pct_blindagem_etla / 100)
-    arr_salvo_churn = arr_risco_churn * (pct_salvamento_churn / 100)
-    total_preservado = arr_blindado_etla + arr_salvo_churn
-    
-    col_m, col_d = st.columns([1.1, 1])
-    with col_m:
-        st.metric("ARR Mantido no VIP (Blindagem ETLA)", f"US$ {arr_blindado_etla:,.2f}")
-        st.metric("ARR Salvo (Churn Evitado)", f"US$ {arr_salvo_churn:,.2f}")
-        st.metric("Receita Total Protegida na Carteira VIP", f"US$ {total_preservado:,.2f}")
-        
-    with col_d:
-        base_segura = max(arr_vip_total - arr_risco_etla - arr_risco_churn, 0)
+    st.subheader("💰 Simulador de Receita por Taxa de Renovação VIP (%)")
+    st.markdown("Simule o impacto financeiro direto na carteira ao elevar a **Taxa Geral de Renovação** através de ações preventivas com parceiros e clientes.")
+
+    taxa_atual_hist = (df_filt['Renovou_VIP_Historico'].mean() * 100) if len(df_filt) > 0 else 75.0
+    receita_atual_projetada = arr_vip_total * (taxa_atual_hist / 100)
+
+    col_sim1, col_sim2 = st.columns([1.2, 1])
+    with col_sim1:
+        taxa_alvo_pct = st.slider(
+            "Simular Taxa de Renovação Alvo da Carteira (%):",
+            min_value=50.0,
+            max_value=98.0,
+            value=min(round(taxa_atual_hist + 8.0, 1), 95.0),
+            step=0.5,
+            format="%.1f%%"
+        )
+        upsell_medio_pct = st.slider(
+            "Expansão Média de Seats / Preço nas Renovações (%):",
+            min_value=0.0,
+            max_value=25.0,
+            value=5.0,
+            step=1.0,
+            format="%.1f%%"
+        )
+
+    receita_simulada_base = arr_vip_total * (taxa_alvo_pct / 100)
+    receita_com_expansao = receita_simulada_base * (1 + upsell_medio_pct / 100)
+    ganho_incremental = receita_com_expansao - receita_atual_projetada
+    receita_perdida_churn = max(arr_vip_total - receita_simulada_base, 0)
+
+    st.divider()
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Taxa Atual (Baseline)", f"{taxa_atual_hist:.1f}%", delta=f"US$ {receita_atual_projetada/1e6:.2f} M")
+    m2.metric("Receita Renovada Simulada", f"US$ {receita_com_expansao/1e6:.2f} M", delta=f"Alvo: {taxa_alvo_pct:.1f}% + {upsell_medio_pct:.0f}% exp.")
+    m3.metric("Ganho Incremental vs. Atual", f"+ US$ {ganho_incremental:,.2f}", delta="Receita Extra Gerada")
+    m4.metric("Gap / Perda Não Renovada", f"US$ {receita_perdida_churn:,.2f}", delta="Oportunidade residual", delta_color="inverse")
+
+    c_sim_left, c_sim_right = st.columns([1.15, 1])
+    with c_sim_left:
+        df_comp_ren = pd.DataFrame({
+            'Cenário': ['1. Cenário Atual (Baseline)', '2. Cenário Simulado (Sem Expansão)', '3. Cenário Simulado (+ Expansão Seats)'],
+            'Receita_USD': [receita_atual_projetada, receita_simulada_base, receita_com_expansao]
+        })
+        fig_bar_ren = px.bar(
+            df_comp_ren,
+            x='Cenário',
+            y='Receita_USD',
+            text_auto='.3s',
+            color='Cenário',
+            color_discrete_sequence=['#94a3b8', '#0284c7', '#16a34a'],
+            title="Comparativo de Receita Renovada: Baseline vs. Meta Simulada (US$)",
+            labels={'Receita_USD': 'Receita Anual (US$)', 'Cenário': ''}
+        )
+        fig_bar_ren.update_layout(showlegend=False)
+        st.plotly_chart(fig_bar_ren, use_container_width=True)
+
+    with c_sim_right:
         df_donut = pd.DataFrame({
-            'Status_Carteira': ['Base VIP Estável', 'Blindado contra Migração ETLA', 'Salvo de Churn'],
-            'Valor': [base_segura, arr_blindado_etla, arr_salvo_churn]
+            'Status': ['Receita Renovada (Base)', 'Receita Incremental (Expansão)', 'Não Renovado (Churn)'],
+            'Valor': [receita_simulada_base, max(receita_com_expansao - receita_simulada_base, 0), receita_perdida_churn]
         })
         fig_donut = px.pie(
             df_donut,
             values='Valor',
-            names='Status_Carteira',
+            names='Status',
             hole=0.55,
-            title="Composição da Carteira VIP Protegida (USD)",
-            color='Status_Carteira',
+            title=f"Distribuição da Carteira com {taxa_alvo_pct:.1f}% de Renovação",
+            color='Status',
             color_discrete_map={
-                'Base VIP Estável': '#cbd5e1',
-                'Blindado contra Migração ETLA': '#f59e0b',
-                'Salvo de Churn': '#16a34a'
+                'Receita Renovada (Base)': '#0284c7',
+                'Receita Incremental (Expansão)': '#16a34a',
+                'Não Renovado (Churn)': '#ef4444'
             }
         )
         fig_donut.update_traces(textposition='inside', textinfo='percent+label')
         st.plotly_chart(fig_donut, use_container_width=True)
 
-# --- ABA 4: REDE PARCEIRO X CLIENTE X CLOUD ---
+
+# --- ABA 4: CLUSTERIZAÇÃO DE PARCEIROS & DRIVERS DE RENOVAÇÃO ---
 with tab4:
-    st.subheader("🕸️ Ecossistema VIP: Parceiros × Top Contas × Nuvens Adobe")
-    st.markdown("Visualização em grafos das **Top 25 Contas VIP**. Nós **laranjas** são os Parceiros; nós **vermelhos** são as Clouds Adobe; pontos **amarelos** são contas com **alto risco de migrar para ETLA**; pontos **verdes** são contas prontas para expansão.")
+    st.subheader("🧩 Clusterização de Parceiros (Machine Learning) & Fatores Críticos de Renovação")
+    st.markdown("Segmentação não supervisionada (**K-Means Clustering**) agrupando os parceiros pelo perfil de carteira, porte médio de contratos, mix de segmentos (COM/EDUC/GOV) e eficiência de renovação, identificando o que mais interfere no resultado de cada cluster.")
 
-    top_net = df_filt.sort_values('ARR_VIP_USD', ascending=False).head(25)
+    from sklearn.cluster import KMeans
+    from sklearn.preprocessing import StandardScaler
+
+    # Agrega métricas detalhadas por parceiro usando a base completa para estabilidade do modelo
+    df_parc_cluster = df.groupby('Parceiro_Canal').agg(
+        Qtd_Contratos=('Conta_Cliente', 'count'),
+        ARR_Total_USD=('ARR_VIP_USD', 'sum'),
+        Ticket_Medio_USD=('ARR_VIP_USD', 'mean'),
+        Taxa_Renovacao_Pct=('Renovou_VIP_Historico', lambda x: np.round(x.mean() * 100, 1)),
+        Media_Ativacao_Console=('Taxa_Ativacao_Console_Pct', lambda x: np.round(x.mean(), 1)),
+        Media_Uso_Firefly=('Uso_Firefly_GenAI_Pct', lambda x: np.round(x.mean(), 1)),
+        SLA_Medio_Dias=('SLA_Cotacao_Parceiro_Dias', lambda x: np.round(x.mean(), 1)),
+        Pct_Contratos_GOV=('Segmento', lambda x: np.round((x == 'GOV').mean() * 100, 1)),
+        Risco_Medio_ETLA=('Risco_Migracao_ETLA_Pct', lambda x: np.round(x.mean(), 1))
+    ).reset_index()
+
+    # Aplica K-Means com 3 Clusters de Perfil de Canal
+    features_cluster = ['ARR_Total_USD', 'Taxa_Renovacao_Pct', 'Media_Ativacao_Console', 'SLA_Medio_Dias', 'Pct_Contratos_GOV']
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(df_parc_cluster[features_cluster])
+
+    kmeans = KMeans(n_clusters=3, random_state=42, n_init=10)
+    df_parc_cluster['Cluster_ID'] = kmeans.fit_predict(X_scaled)
+
+    # Nomeia os clusters dinamicamente com base na performance de renovação e volume
+    ordem_clusters = df_parc_cluster.groupby('Cluster_ID')['Taxa_Renovacao_Pct'].mean().sort_values(ascending=False).index.tolist()
+    mapa_nomes_cluster = {
+        ordem_clusters[0]: "🏆 Cluster 1: Parceiros High-Performance & Retenção",
+        ordem_clusters[1]: "🚀 Cluster 2: Parceiros Volume & Expansão (Foco Adoção)",
+        ordem_clusters[2]: "⚠️ Cluster 3: Parceiros Complexos / Foco GOV & SLA"
+    }
+    df_parc_cluster['Perfil_Cluster'] = df_parc_cluster['Cluster_ID'].map(mapa_nomes_cluster)
+
+    cl1, cl2 = st.columns([1.25, 1])
+    with cl1:
+        fig_cluster = px.scatter(
+            df_parc_cluster,
+            x='Media_Ativacao_Console',
+            y='Taxa_Renovacao_Pct',
+            size='ARR_Total_USD',
+            color='Perfil_Cluster',
+            text='Parceiro_Canal',
+            hover_data=['Qtd_Contratos', 'Ticket_Medio_USD', 'SLA_Medio_Dias', 'Pct_Contratos_GOV'],
+            color_discrete_map={
+                "🏆 Cluster 1: Parceiros High-Performance & Retenção": "#16a34a",
+                "🚀 Cluster 2: Parceiros Volume & Expansão (Foco Adoção)": "#0284c7",
+                "⚠️ Cluster 3: Parceiros Complexos / Foco GOV & SLA": "#f59e0b"
+            },
+            title="Mapa de Clusters: Ativação Técnica vs. Taxa de Renovação (Tamanho = ARR)",
+            labels={
+                'Media_Ativacao_Console': 'Ativação Média no Admin Console (%)',
+                'Taxa_Renovacao_Pct': 'Taxa Histórica de Renovação (%)',
+                'Perfil_Cluster': 'Cluster'
+            }
+        )
+        fig_cluster.update_traces(textposition='top center')
+        fig_cluster.update_layout(
+            legend=dict(orientation="h", yanchor="top", y=-0.20, xanchor="left", x=0),
+            margin=dict(l=10, r=15, t=45, b=90),
+            height=450
+        )
+        st.plotly_chart(fig_cluster, use_container_width=True)
+
+    with cl2:
+        st.markdown("#### 📋 Classificação dos Parceiros por Cluster")
+        st.dataframe(
+            df_parc_cluster[[
+                'Parceiro_Canal', 'Perfil_Cluster', 'Qtd_Contratos',
+                'Ticket_Medio_USD', 'Taxa_Renovacao_Pct', 'Pct_Contratos_GOV'
+            ]].sort_values('Taxa_Renovacao_Pct', ascending=False),
+            column_config={
+                "Ticket_Medio_USD": st.column_config.NumberColumn("Ticket Médio", format="$ %.0f"),
+                "Taxa_Renovacao_Pct": st.column_config.NumberColumn("Renovação", format="%.1f%%"),
+                "Pct_Contratos_GOV": st.column_config.NumberColumn("% GOV", format="%.1f%%"),
+            },
+            use_container_width=True,
+            hide_index=True
+        )
+
+    st.divider()
+    st.subheader("🔍 Principais Fatores que Interferem na Renovação em Cada Cluster")
     
-    G = nx.Graph()
-    for _, row in top_net.iterrows():
-        parc = row['Parceiro_Canal']
-        cloud = row['Cloud_Principal']
-        conta = row['Conta_Cliente']
-        
-        G.add_node(parc, tipo='Parceiro Canal', size=28, color='#ea580c')
-        G.add_node(cloud, tipo='Adobe Cloud', size=34, color='#fa0f00')
-        
-        if row['Risco_Migracao_ETLA_Pct'] >= 70:
-            cor_conta = '#eab308' # Amarelo = Alerta ETLA
-        elif row['Prob_Renovacao_VIP_Pct'] >= 75:
-            cor_conta = '#16a34a' # Verde = Saudável / Expansão
+    cluster_escolhido = st.selectbox(
+        "Selecione o Cluster para diagnosticar os drivers de renovação e plano de ação:",
+        options=sorted(df_parc_cluster['Perfil_Cluster'].unique().tolist())
+    )
+
+    parceiros_do_cluster = df_parc_cluster[df_parc_cluster['Perfil_Cluster'] == cluster_escolhido]['Parceiro_Canal'].tolist()
+    df_sub_cluster = df[df['Parceiro_Canal'].isin(parceiros_do_cluster)]
+
+    # Treina um modelo específico para extrair o que mais pesa na renovação DENTRO daquele cluster
+    feats_sub = [
+        'ARR_VIP_USD', 'Taxa_Ativacao_Console_Pct', 'Uso_Firefly_GenAI_Pct',
+        'Renovacoes_VIP_Anteriores', 'SLA_Cotacao_Parceiro_Dias', 'Atrito_Admin_Console'
+    ]
+    clf_sub = RandomForestClassifier(n_estimators=80, max_depth=4, random_state=42)
+    clf_sub.fit(df_sub_cluster[feats_sub], df_sub_cluster['Renovou_VIP_Historico'])
+
+    imp_sub = pd.DataFrame({
+        'Fator_Critico': [
+            'Valor do Contrato (ARR)',
+            'Ativação no Admin Console',
+            'Uso de Firefly GenAI',
+            'Histórico de Renovações Anteriores',
+            'SLA de Cotação do Parceiro (Dias)',
+            'Atrito Técnico (SSO / Admin Console)'
+        ],
+        'Impacto_Pct': np.round(clf_sub.feature_importances_ * 100, 1)
+    }).sort_values('Impacto_Pct', ascending=True)
+
+    d1, d2 = st.columns([1.15, 1])
+    with d1:
+        titulo_cluster = cluster_escolhido.split(':')[0]
+        fig_drivers_cl = px.bar(
+            imp_sub,
+            x='Impacto_Pct',
+            y='Fator_Critico',
+            text='Impacto_Pct',
+            orientation='h',
+            color_discrete_sequence=['#fa0f00'],
+            title=f"O que mais define a Renovação no {titulo_cluster} (%)",
+            labels={'Impacto_Pct': 'Peso na Decisão de Renovação (%)', 'Fator_Critico': ''}
+        )
+        fig_drivers_cl.update_traces(texttemplate='%{text:.1f}%', textposition='outside')
+        fig_drivers_cl.update_xaxes(range=(0, max(imp_sub['Impacto_Pct']) + 12))
+        st.plotly_chart(fig_drivers_cl, use_container_width=True)
+
+    with d2:
+        st.markdown(f"**Parceiros neste grupo:** `{', '.join(parceiros_do_cluster)}`")
+        if "Cluster 1" in cluster_escolhido:
+            st.success("""
+            **Diagnóstico & Estratégia de Gestão:**
+            * **Perfil:** Alta maturidade técnica, excelente taxa de ativação no Admin Console e renovações previsíveis.
+            * **Principal Fator:** Expansão de **Firefly GenAI** e histórico de relacionamento.
+            * **Ação para Larissa:** Focar em **VIP Select 3-Year Commit** e campanhas conjuntas de Upsell Multi-Cloud, pois a base já está bem cuidada.
+            """)
+        elif "Cluster 2" in cluster_escolhido:
+            st.info("""
+            **Diagnóstico & Estratégia de Gestão:**
+            * **Perfil:** Alto volume de contratos comerciais (`COM`) e ticket médio competitivo, mas com margem para melhorar o onboarding técnico.
+            * **Principal Fator:** **Taxa de Ativação no Admin Console** nos primeiros 60 dias.
+            * **Ação para Larissa:** Disponibilizar CSM/Especialista Adobe para workshops de ativação nos maiores contratos desse grupo 90 dias antes do aniversário.
+            """)
         else:
-            cor_conta = '#64748b'
-            
-        G.add_node(conta, tipo='Cliente VIP', size=16, color=cor_conta)
-        G.add_edge(parc, conta)
-        G.add_edge(conta, cloud)
-
-    if len(G.nodes) > 0:
-        pos = nx.spring_layout(G, k=0.70, seed=42)
-        
-        edge_x, edge_y = [], []
-        for u, v in G.edges():
-            x0, y0 = pos[u]
-            x1, y1 = pos[v]
-            edge_x.extend([x0, x1, None])
-            edge_y.extend([y0, y1, None])
-
-        edge_trace = go.Scatter(
-            x=edge_x, y=edge_y,
-            line=dict(width=1, color='#cbd5e1'),
-            hoverinfo='none',
-            mode='lines'
-        )
-
-        node_x, node_y, node_text, node_color, node_size = [], [], [], [], []
-        for node, attr in G.nodes(data=True):
-            x, y = pos[node]
-            node_x.append(x)
-            node_y.append(y)
-            node_text.append(f"<b>{node}</b><br>Papel: {attr['tipo']}<br>Conexões: {G.degree[node]}")
-            node_color.append(attr['color'])
-            node_size.append(attr['size'])
-
-        node_trace = go.Scatter(
-            x=node_x, y=node_y,
-            mode='markers+text',
-            text=[n if G.nodes[n]['tipo'] != 'Cliente VIP' else '' for n in G.nodes()],
-            textposition="top center",
-            hovertext=node_text,
-            hoverinfo='text',
-            marker=dict(color=node_color, size=node_size, line=dict(width=2, color='white'))
-        )
-
-        fig_net = go.Figure(
-            data=[edge_trace, node_trace],
-            layout=go.Layout(
-                title="Rede VIP: Clouds (Vermelho) • Parceiros (Laranja) • Risco ETLA (Amarelo) • VIP Saudável (Verde)",
-                showlegend=False,
-                hovermode='closest',
-                margin=dict(b=20, l=5, r=5, t=40),
-                xaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
-                yaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
-                height=560
-            )
-        )
-        st.plotly_chart(fig_net, use_container_width=True)
-        st.info("🧠 **Como a Larissa usa este grafo:** Permite enxergar rapidamente quais parceiros concentram os pontos **amarelos** (grandes contas VIP prestes a migrar para ETLA) para montar um plano de ação conjunto de retenção antes do vencimento.")
-    else:
-        st.warning("Selecione ao menos um filtro na barra lateral para visualizar a rede.")
-
-                
+            st.warning("""
+            **Diagnóstico & Estratégia de Gestão:**
+            * **Perfil:** Alta concentração de contas **GOV / EDUC** ou maior **SLA de Cotação**, gerando volatilidade nas datas de renovação.
+            * **Principal Fator:** **SLA de Cotação do Parceiro** e antecipação de janelas licitatórias/orçamentárias.
+            * **Ação para Larissa:** Instituir ritual quinzenal de acompanhamento de editais/atas 120 dias antes do vencimento e cobrar agilidade na mesa de cotação.
+            """)

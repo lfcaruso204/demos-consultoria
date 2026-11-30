@@ -13,6 +13,16 @@ st.set_page_config(
     layout="wide"
 )
 
+st.markdown("""
+    <style>
+    #MainMenu {visibility: hidden;}
+    header {visibility: hidden;}
+    footer {visibility: hidden;}
+    .stAppDeployButton {display: none;}
+    </style>
+""", unsafe_allow_html=True)
+
+
 senha = st.sidebar.text_input("🔑 Código de Acesso Executivo:", type="password")
 if senha != st.secrets.get("SENHA_DEMO", "demo2026"):
     st.info("Insira o código de acesso enviado para visualizar o painel executivo.")

@@ -9,21 +9,41 @@ from sklearn.model_selection import train_test_split
 
 st.set_page_config(
     page_title="PARS Revenue Intelligence | Demo Executiva",
-    page_icon="📈",
+    page_icon="📊",
     layout="wide"
 )
-
-senha = st.sidebar.text_input("🔑 Código de Acesso Executivo:", type="password")
-if senha != st.secrets.get("SENHA_DEMO", "demo2026"):
-    st.info("Insira o código de acesso enviado para visualizar o painel executivo.")
-    st.stop()
 
 st.markdown("""
     <style>
     .main {background-color: #f8f9fa;}
-    .stMetric {background-color: #ffffff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);}
+    .stMetric {background-color: #ffffff; padding: 15px; border-radius: 8px; border-left: 4px solid #004a99; box-shadow: 0 2px 4px rgba(0,0,0,0.05);}
+    #MainMenu {visibility: hidden;}
+    footer {visibility: hidden;}
+    .stAppDeployButton {display: none;}
+    .stToolbarActions {visibility: hidden;}
     </style>
 """, unsafe_allow_html=True)
+
+# ---------------------------------------------------------
+# CONTROLE DE ACESSO CENTRALIZADO
+# ---------------------------------------------------------
+if "autenticado" not in st.session_state:
+    st.session_state["autenticado"] = False
+
+if not st.session_state["autenticado"]:
+    col_esq, col_centro, col_dir = st.columns([1, 1.2, 1])
+    with col_centro:
+        st.markdown("<br><br>", unsafe_allow_html=True)
+        st.markdown("### 🔐 Acesso Restrito | Painel Executivo PARS")
+        st.caption("Insira o código de acesso exclusivo enviado para visualizar a demonstração.")
+        senha = st.text_input("Código de acesso:", type="password", placeholder="Digite a chave aqui...")
+        if st.button("Acessar Painel", type="primary", use_container_width=True):
+            if senha == st.secrets.get("SENHA_DEMO", "pars2026"):
+                st.session_state["autenticado"] = True
+                st.rerun()
+            else:
+                st.error("Código incorreto. Verifique a chave enviada.")
+    st.stop()
 
 # ---------------------------------------------------------
 # 1. BASE SINTÉTICA COM CONTAS ANONIMIZADAS REALISTAS

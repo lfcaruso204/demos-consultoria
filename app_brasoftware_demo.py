@@ -1,3 +1,5 @@
+import base64
+from pathlib import Path
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -8,10 +10,19 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
 
 st.set_page_config(
-    page_title="Brasoftware Solutions Intelligence | Demo Executiva",
+    page_title="Brasoftware Solutions Intelligence | LF Consulting",
     page_icon="🔷",
     layout="wide"
 )
+
+def carregar_img_base64(caminho_arquivo):
+    caminho = Path(__file__).parent / caminho_arquivo
+    if caminho.exists():
+        return base64.b64encode(caminho.read_bytes()).decode()
+    return None
+
+logo_lf_b64 = carregar_img_base64("lf_logo.png")
+logo_bsft_b64 = carregar_img_base64("brasoftware_logo.png")
 
 st.markdown("""
     <style>
@@ -21,6 +32,17 @@ st.markdown("""
     footer {visibility: hidden;}
     .stAppDeployButton {display: none;}
     .stToolbarActions {visibility: hidden;}
+    .header-logos {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background-color: #ffffff;
+        padding: 14px 24px;
+        border-radius: 10px;
+        border-bottom: 3px solid #003366;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+        margin-bottom: 18px;
+    }
     </style>
 """, unsafe_allow_html=True)
 
@@ -33,9 +55,17 @@ if "autenticado" not in st.session_state:
 if not st.session_state["autenticado"]:
     col_esq, col_centro, col_dir = st.columns([1, 1.2, 1])
     with col_centro:
-        st.markdown("<br><br>", unsafe_allow_html=True)
+        st.markdown("<br>", unsafe_allow_html=True)
+        if logo_lf_b64:
+            logo_dir_html = f'<span style="color:#cbd5e1; font-size:22px;">|</span><img src="data:image/png;base64,{logo_bsft_b64}" style="height:34px;">' if logo_bsft_b64 else ""
+            st.markdown(f"""
+                <div style="display:flex; justify-content:center; gap:20px; align-items:center; margin-bottom:20px; padding:12px; background:#fff; border-radius:8px;">
+                    <img src="data:image/png;base64,{logo_lf_b64}" style="height:42px;">
+                    {logo_dir_html}
+                </div>
+            """, unsafe_allow_html=True)
         st.markdown("### 🔐 Acesso Restrito | Painel Executivo Brasoftware")
-        st.caption("Insira o código de acesso exclusivo enviado para visualizar a demonstração.")
+        st.caption("Insira o código de acesso exclusivo enviado pela LF Consulting para visualizar a demonstração.")
         senha = st.text_input("Código de acesso:", type="password", placeholder="Digite a chave aqui...")
         if st.button("Acessar Painel", type="primary", use_container_width=True):
             if senha == st.secrets.get("SENHA_DEMO", "brasoft2026"):
@@ -44,6 +74,25 @@ if not st.session_state["autenticado"]:
             else:
                 st.error("Código incorreto. Verifique a chave enviada.")
     st.stop()
+
+# ---------------------------------------------------------
+# CABEÇALHO CORPORATIVO (LF CONSULTING x BRASOFTWARE)
+# ---------------------------------------------------------
+if logo_lf_b64:
+    logo_cliente_html = f'<img src="data:image/png;base64,{logo_bsft_b64}" style="height:36px;">' if logo_bsft_b64 else '<span style="color:#003366; font-weight:700; font-size:18px;">BRASOFTWARE</span>'
+    st.markdown(f"""
+        <div class="header-logos">
+            <div style="display:flex; align-items:center; gap:14px;">
+                <img src="data:image/png;base64,{logo_lf_b64}" style="height:44px;">
+                <span style="color:#64748b; font-size:13px; border-left:1px solid #cbd5e1; padding-left:12px;">
+                    Data Science Customized Console
+                </span>
+            </div>
+            <div>
+                {logo_cliente_html}
+            </div>
+        </div>
+    """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
 # 1. BASE SINTÉTICA CONTEXTUALIZADA (BRASOFTWARE / CSP & SOLUÇÕES)

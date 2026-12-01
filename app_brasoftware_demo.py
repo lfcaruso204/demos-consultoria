@@ -66,14 +66,20 @@ if not st.session_state["autenticado"]:
             """, unsafe_allow_html=True)
         st.markdown("### 🔐 Acesso Restrito | Painel Executivo Brasoftware")
         st.caption("Insira o código de acesso exclusivo enviado pela LF Consulting para visualizar a demonstração.")
-        senha = st.text_input("Código de acesso:", type="password", placeholder="Digite a chave aqui...")
-        if st.button("Acessar Painel", type="primary", use_container_width=True):
-            if senha == st.secrets.get("SENHA_DEMO", "brasoft2026"):
-                st.session_state["autenticado"] = True
-                st.rerun()
-            else:
-                st.error("Código incorreto. Verifique a chave enviada.")
+
+        with st.form("form_login_bsft"):
+            senha = st.text_input("Código de acesso:", type="password", placeholder="Digite a chave aqui...")
+            submit = st.form_submit_button("Acessar Painel", type="primary", use_container_width=True)
+
+            if submit:
+                senha_correta = str(st.secrets.get("SENHA_DEMO", "brasoft2026")).strip()
+                if senha.strip() == senha_correta:
+                    st.session_state["autenticado"] = True
+                    st.rerun()
+                else:
+                    st.error("Código incorreto. Verifique a chave enviada.")
     st.stop()
+
 
 # ---------------------------------------------------------
 # CABEÇALHO CORPORATIVO (LF CONSULTING x BRASOFTWARE)
@@ -228,34 +234,27 @@ df['Categoria_NBA'] = nba_df.iloc[:, 0]
 df['Next_Best_Action'] = nba_df.iloc[:, 1]
 
 # ---------------------------------------------------------
-# 3. SIDEBAR COM FILTROS EXECUTIVOS + NEXT BEST ACTION
+# 3. SIDEBAR COM FILTROS DROPDOWN (VISÃO LIMPA)
 # ---------------------------------------------------------
 st.sidebar.title("Brasoftware | Soluções Integradas")
 st.sidebar.caption("Painel de Inteligência Comercial & Pré-Venda")
 
-tec_selecionada = st.sidebar.multiselect(
-    "Tecnologia / Fabricante Atual:",
-    options=df['Tecnologia_Atual'].unique(),
-    default=df['Tecnologia_Atual'].unique()
-)
+tec_opcoes = ["Todos"] + sorted(df['Tecnologia_Atual'].unique().tolist())
+tec_selecionada = st.sidebar.selectbox("Tecnologia / Fabricante Atual:", options=tec_opcoes, index=0)
 
-celula_selecionada = st.sidebar.multiselect(
-    "Célula Comercial:",
-    options=df['Celula_Comercial'].unique(),
-    default=df['Celula_Comercial'].unique()
-)
+celula_opcoes = ["Todos"] + sorted(df['Celula_Comercial'].unique().tolist())
+celula_selecionada = st.sidebar.selectbox("Célula Comercial:", options=celula_opcoes, index=0)
 
-nba_selecionada = st.sidebar.multiselect(
-    "Filtro Next Best Action:",
-    options=df['Categoria_NBA'].unique(),
-    default=df['Categoria_NBA'].unique()
-)
+nba_opcoes = ["Todos"] + sorted(df['Categoria_NBA'].unique().tolist())
+nba_selecionada = st.sidebar.selectbox("Filtro Next Best Action:", options=nba_opcoes, index=0)
 
-df_filt = df[
-    (df['Tecnologia_Atual'].isin(tec_selecionada)) &
-    (df['Celula_Comercial'].isin(celula_selecionada)) &
-    (df['Categoria_NBA'].isin(nba_selecionada))
-]
+df_filt = df.copy()
+if tec_selecionada != "Todos":
+    df_filt = df_filt[df_filt['Tecnologia_Atual'] == tec_selecionada]
+if celula_selecionada != "Todos":
+    df_filt = df_filt[df_filt['Celula_Comercial'] == celula_selecionada]
+if nba_selecionada != "Todos":
+    df_filt = df_filt[df_filt['Categoria_NBA'] == nba_selecionada]
 
 # ---------------------------------------------------------
 # 4. KPIS DE NEGÓCIO (FOCO EM SERVIÇOS & RENTABILIDADE)

@@ -66,14 +66,20 @@ if not st.session_state["autenticado"]:
             """, unsafe_allow_html=True)
         st.markdown("### 🔐 Acesso Restrito | Painel Executivo PARS")
         st.caption("Insira o código de acesso exclusivo enviado pela LF Consulting para visualizar a demonstração.")
-        senha = st.text_input("Código de acesso:", type="password", placeholder="Digite a chave aqui...")
-        if st.button("Acessar Painel", type="primary", use_container_width=True):
-            if senha == st.secrets.get("SENHA_DEMO", "pars2026"):
-                st.session_state["autenticado"] = True
-                st.rerun()
-            else:
-                st.error("Código incorreto. Verifique a chave enviada.")
+        
+        with st.form("form_login_pars"):
+            senha = st.text_input("Código de acesso:", type="password", placeholder="Digite a chave aqui...")
+            submit = st.form_submit_button("Acessar Painel", type="primary", use_container_width=True)
+            
+            if submit:
+                senha_correta = str(st.secrets.get("SENHA_DEMO", "pars2026")).strip()
+                if senha.strip() == senha_correta:
+                    st.session_state["autenticado"] = True
+                    st.rerun()
+                else:
+                    st.error("Código incorreto. Verifique a chave enviada.")
     st.stop()
+
 
 # ---------------------------------------------------------
 # CABEÇALHO CORPORATIVO (LF CONSULTING x PARS)

@@ -202,34 +202,27 @@ df['Categoria_NBA'] = [r[0] for r in resultados_nba]
 df['Next_Best_Action'] = [r[1] for r in resultados_nba]
 
 # ---------------------------------------------------------
-# 3. SIDEBAR COM FILTRO DE NEXT BEST ACTION
+# 3. SIDEBAR COM FILTROS DROPDOWN (VISÃO LIMPA)
 # ---------------------------------------------------------
 st.sidebar.title("Painel de Diretoria | PARS")
 st.sidebar.caption("Visão Consolidada de Unidades & Canais")
 
-bu_selecionada = st.sidebar.multiselect(
-    "Unidade de Negócio (Fabricante):",
-    options=df['Fabricante_Principal'].unique(),
-    default=df['Fabricante_Principal'].unique()
-)
+bu_opcoes = ["Todos"] + sorted(df['Fabricante_Principal'].unique().tolist())
+bu_selecionada = st.sidebar.selectbox("Unidade de Negócio (Fabricante):", options=bu_opcoes, index=0)
 
-canal_selecionado = st.sidebar.multiselect(
-    "Canal / Parceiro:",
-    options=df['Canal_Parceiro'].unique(),
-    default=df['Canal_Parceiro'].unique()
-)
+canal_opcoes = ["Todos"] + sorted(df['Canal_Parceiro'].unique().tolist())
+canal_selecionado = st.sidebar.selectbox("Canal / Parceiro:", options=canal_opcoes, index=0)
 
-nba_selecionada = st.sidebar.multiselect(
-    "Filtro Next Best Action:",
-    options=df['Categoria_NBA'].unique(),
-    default=df['Categoria_NBA'].unique()
-)
+nba_opcoes = ["Todos"] + sorted(df['Categoria_NBA'].unique().tolist())
+nba_selecionada = st.sidebar.selectbox("Filtro Next Best Action:", options=nba_opcoes, index=0)
 
-df_filt = df[
-    (df['Fabricante_Principal'].isin(bu_selecionada)) &
-    (df['Canal_Parceiro'].isin(canal_selecionado)) &
-    (df['Categoria_NBA'].isin(nba_selecionada))
-]
+df_filt = df.copy()
+if bu_selecionada != "Todos":
+    df_filt = df_filt[df_filt['Fabricante_Principal'] == bu_selecionada]
+if canal_selecionado != "Todos":
+    df_filt = df_filt[df_filt['Canal_Parceiro'] == canal_selecionado]
+if nba_selecionada != "Todos":
+    df_filt = df_filt[df_filt['Categoria_NBA'] == nba_selecionada]
 
 # ---------------------------------------------------------
 # 4. KPIS DE NEGÓCIO

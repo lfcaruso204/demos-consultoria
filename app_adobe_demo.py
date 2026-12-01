@@ -21,8 +21,8 @@ def carregar_img_base64(caminho_arquivo):
         return base64.b64encode(caminho.read_bytes()).decode()
     return None
 
-logo_lf_b64 = carregar_img_base64("logo_lf.png")
-logo_adobe_b64 = carregar_img_base64("logo_adobe.png")
+logo_lf_b64 = carregar_img_base64("lf_logo.png")
+logo_adobe_b64 = carregar_img_base64("adobe_logo.png")
 
 # Estilo visual
 st.markdown("""
